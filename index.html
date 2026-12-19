@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220"><meta name="description" content="A股与港股短线行情筛选助手">
+<title>Jimmy 股票助手</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#263750;--muted:#9aabc1;--text:#eef4ff;--green:#2dd4a3;--red:#ff7373;--blue:#78aaff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0%,#172947 0,#0b1220 42%);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:980px;margin:auto;padding:20px 16px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-size:22px;font-weight:800;letter-spacing:.3px}.sub{color:var(--muted);font-size:13px}
+.pill{border:1px solid #315174;border-radius:999px;padding:5px 10px;color:#b9d5ff;font-size:12px}
+.hero{margin:22px 0 16px;padding:22px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(135deg,#172b48,#111d30 65%);box-shadow:0 16px 40px #0003}
+h1{font-size:26px;margin:0 0 6px}.hero p{margin:0;color:#b5c4d8}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:14px;cursor:pointer;background:var(--green);color:#06251d}
+button.secondary{background:#263b59;color:#e5efff;border:1px solid #3a5577}button:disabled{opacity:.55;cursor:wait}
+.status{margin-top:12px;color:var(--muted);font-size:13px;min-height:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}.panel{background:#111c2d;border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.panel h2{font-size:18px;margin:0 0 4px}.hint{color:var(--muted);font-size:12px;margin-bottom:12px}
+.stock{padding:13px 0;border-top:1px solid #24334a}.stock:first-of-type{border-top:0}.stockhead{display:flex;justify-content:space-between;gap:10px}.name{font-weight:750}.code{color:var(--muted);font-size:12px;margin-left:6px}.pct{font-weight:800;white-space:nowrap}.up{color:var(--red)}.down{color:var(--green)}.meta{color:#9aabc1;font-size:12px;margin-top:5px;display:flex;gap:12px;flex-wrap:wrap}.tag{display:inline-block;border:1px solid #60424a;color:#ffb5b5;border-radius:5px;padding:0 5px;font-size:11px;margin-left:5px}
+.empty{color:var(--muted);padding:16px 0}.foot{color:#7f91a9;font-size:12px;margin-top:20px}.report{white-space:pre-wrap;background:#0a1322;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font:12px/1.6 ui-monospace,monospace;max-height:360px;margin-top:14px;display:none}
+@media(max-width:680px){.wrap{padding:15px 12px 44px}.grid{grid-template-columns:1fr}.hero{padding:18px}h1{font-size:23px}.brand{font-size:20px}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div><div class="brand">📈 Jimmy 股票助手</div><div class="sub">A股短线 · 港股动量 · 数据驱动观察</div></div><span class="pill">独立版本 1.0</span></header>
+<section class="hero"><h1>今日市场机会扫描</h1><p>连接云端 Tushare 行情，生成候选名单、观察价位和风险提示。只提供研究信号，不自动交易。</p>
+<div class="actions"><button id="run">生成今日推荐</button><button class="secondary" id="copy" disabled>复制 Markdown</button><button class="secondary" id="download" disabled>下载报告</button></div>
+<div class="status" id="status">等待开始。行情以 Tushare 实际返回的最近交易日为准。</div></section>
+<div class="grid">
+<section class="panel"><h2>A股短线候选</h2><div class="hint">首板/连板观察 · 涨幅、换手、量比、大单净流入综合排序</div><div id="ashare" class="empty">点击上方按钮获取最新数据。</div></section>
+<section class="panel"><h2>港股动量候选</h2><div class="hint">按当日涨幅与成交额排序；暂不推断未提供的题材信息</div><div id="hk" class="empty">点击上方按钮获取最新数据。</div></section>
+</div>
+<section class="panel" style="margin-top:14px"><h2>分析说明与风险</h2><div class="hint">数据来源、行情日期、策略口径和风险控制</div><div id="summary" class="empty">报告生成后会显示行情日期、数据完整性和风险提示。</div><pre id="report" class="report"></pre></section>
+<footer class="foot">风险提示：短线波动较大，评分不代表未来收益。价格参考按当日收盘价计算，盘中使用前应重新核对实时行情。页面不保存或展示 Tushare Token。</footer>
+</main>
+<script>
+const API="https://zfwksbzcjlcvcrnuyzdz.supabase.co/functions/v1/stock-assistant";
+let latestReport="";
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function money(v){return Number(v||0).toLocaleString("zh-CN",{maximumFractionDigits:0});}
+function price(v){return Number(v||0).toFixed(2);}
+function pct(v){const n=Number(v||0);return (n>0?"+":"")+n.toFixed(2)+"%";}
+function cardA(s){const buyLow=s.close*.985,buyHigh=s.close*1.01,stop=s.close*.95,target=s.close*1.08;return '<div class="stock"><div class="stockhead"><div><span class="name">'+esc(s.name)+'</span><span class="code">'+esc(s.code)+'</span>'+(s.limitUp?'<span class="tag">当日涨停</span>':'')+'</div><span class="pct '+(s.pct>=0?'up':'down')+'">'+pct(s.pct)+'</span></div><div class="meta"><span>收盘 '+price(s.close)+'</span><span>换手 '+price(s.turnover)+'%</span><span>量比 '+price(s.volumeRatio)+'</span><span>评分 '+s.score+'</span></div><div class="meta"><span>参考观察区间 '+price(buyLow)+'–'+price(buyHigh)+'</span><span>风控参考 '+price(stop)+'</span><span>目标参考 '+price(target)+'</span></div><div class="meta"><span>大单净额 '+money(s.netMain)+'</span><span>'+esc(s.industry)+'</span></div></div>';}
+function cardHK(s){return '<div class="stock"><div class="stockhead"><div><span class="name">'+esc(s.name)+'</span><span class="code">'+esc(s.code)+'</span></div><span class="pct '+(s.pct>=0?'up':'down')+'">'+pct(s.pct)+'</span></div><div class="meta"><span>收盘 '+price(s.close)+'</span><span>成交额 '+money(s.amount)+'</span><span>评分 '+s.score+'</span></div><div class="meta"><span>参考观察区间 '+price(s.close*.985)+'–'+price(s.close*1.01)+'</span><span>风控参考 '+price(s.close*.95)+'</span></div></div>';}
+function buildMarkdown(d){let lines=['# 今日股票观察报告','', '- 行情日期：'+d.tradeDate,'- 生成时间：'+new Date(d.generatedAt).toLocaleString('zh-CN'),' - 数据来源：'+d.source,'','## A股短线候选',''];d.aStocks.forEach((s,i)=>lines.push((i+1)+'. **'+s.name+'（'+s.code+'）**｜涨幅 '+pct(s.pct)+'｜收盘 '+price(s.close)+'｜换手 '+price(s.turnover)+'%｜量比 '+price(s.volumeRatio)+'｜评分 '+s.score+(s.limitUp?'｜当日涨停':'')+'\n   - 观察区间：'+price(s.close*.985)+'–'+price(s.close*1.01)+'；风控参考：'+price(s.close*.95)+'；目标参考：'+price(s.close*1.08)));lines.push('','## 港股动量候选','');d.hkStocks.forEach((s,i)=>lines.push((i+1)+'. **'+s.name+'（'+s.code+'）**｜涨幅 '+pct(s.pct)+'｜收盘 '+price(s.close)+'｜成交额 '+money(s.amount)+'\n   - 观察区间：'+price(s.close*.985)+'–'+price(s.close*1.01)+'；风控参考：'+price(s.close*.95)));lines.push('','## 数据完整性','- A股日线记录：'+d.counts.aShareRows+'；港股日线记录：'+d.counts.hkRows+'；涨停记录：'+d.counts.limitUpRows,'','## 说明与风险',...d.notes.map(x=>'- '+x),'- 以上仅为量化筛选与观察参考，不构成投资建议。短线交易可能发生快速亏损，买入前应核对实时行情、流动性和公告。');return lines.join('\n');}
+async function generate(){const btn=$("run");btn.disabled=true;$("status").textContent="正在连接云端并获取最近交易日行情，请稍候……";$("ashare").innerHTML='<div class="empty">正在计算候选排名……</div>';$("hk").innerHTML='<div class="empty">正在计算候选排名……</div>';try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"recommend"})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"接口请求失败");$("ashare").innerHTML=d.aStocks.length?d.aStocks.map(cardA).join(""):'<div class="empty">本次没有可用A股候选。</div>';$("hk").innerHTML=d.hkStocks.length?d.hkStocks.map(cardHK).join(""):'<div class="empty">本次没有可用港股候选，或港股接口暂不可用。</div>';$("summary").innerHTML='行情日期：<b>'+esc(d.tradeDate)+'</b><br>生成时间：'+esc(new Date(d.generatedAt).toLocaleString("zh-CN"))+'<br>数据源：'+esc(d.source)+'<br>A股日线 '+d.counts.aShareRows+' 条 · 港股日线 '+d.counts.hkRows+' 条 · 涨停记录 '+d.counts.limitUpRows+' 条<br><br>'+d.notes.map(esc).join("<br>");latestReport=buildMarkdown(d);$("report").textContent=latestReport;$("report").style.display="block";$("copy").disabled=false;$("download").disabled=false;$("status").textContent="获取成功。请注意行情日期，若不是最近交易日，可能是数据尚未发布。";}catch(e){$("status").textContent="获取失败："+e.message;$("ashare").innerHTML='<div class="empty">暂时无法取得A股行情。</div>';$("hk").innerHTML='<div class="empty">暂时无法取得港股行情。</div>';}finally{btn.disabled=false;}}
+$("run").addEventListener("click",generate);
+$("copy").addEventListener("click",async()=>{if(!latestReport)return;await navigator.clipboard.writeText(latestReport);$("status").textContent="Markdown 报告已复制。";});
+$("download").addEventListener("click",()=>{if(!latestReport)return;const blob=new Blob(["\ufeff"+latestReport],{type:"text/markdown;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="stock-report-"+new Date().toISOString().slice(0,10)+".md";a.click();URL.revokeObjectURL(a.href);});
+</script></body></html>
