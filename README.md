@@ -2,14 +2,15 @@
 
 独立手机网页：A股短线候选、港股动量候选、Markdown 报告导出。
 
-## 架构
-- 前端：GitHub Pages（静态网页）
+## 部署架构
+- 页面入口：Supabase Edge Function `stock-assistant-web`
 - 行情后端：Supabase Edge Function `stock-assistant`
 - 行情源：Tushare Pro
+- 源码仓库：GitHub `jimmygreen71140/stock-assistant`
 - Tushare Token 仅保存在 Supabase Edge Function Secrets，绝不写入浏览器文件。
 
-## 部署
-仓库启用 GitHub Pages，Source 选择 GitHub Actions。工作流会发布仓库根目录。
+页面地址：
+`https://zfwksbzcjlcvcrnuyzdz.supabase.co/functions/v1/stock-assistant-web`
 
 ## 当前筛选口径
 A股：当日涨幅、换手率、量比、大单净流入、涨停状态综合排序。
@@ -18,5 +19,5 @@ A股：当日涨幅、换手率、量比、大单净流入、涨停状态综合�
 
 ## 安全
 - 前端不包含 Tushare Token 或 STOCK_API_KEY。
-- Edge Function 限制来源 Origin，并做进程内简单频率限制；这不是强认证系统，不应视为防御恶意流量的完整方案。
+- 后端限制网页来源并做进程内简单频率限制；这是个人测试版防滥用措施，不是完整身份认证系统，请勿公开传播页面。
 - 不提供自动下单。
