@@ -22,20 +22,20 @@ button.secondary{background:#263b59;color:#e5efff;border:1px solid #3a5577}butto
 </style>
 </head>
 <body><main class="wrap">
-<header class="top"><div><div class="brand">📈 Jimmy 股票助手</div><div class="sub">A股短线 · 港股动量 · 数据驱动观察</div></div><span class="pill">独立版本 1.0</span></header>
-<section class="hero"><h1>今日市场机会扫描</h1><p>连接云端 Tushare 行情，生成候选名单、观察价位和风险提示。只提供研究信号，不自动交易。</p>
+<header class="top"><div><div class="brand">📈 Jimmy 股票助手</div><div class="sub">A股短线 · 港股动量 · 数据驱动观察</div></div><span class="pill">短线模型 V2</span></header>
+<section class="hero"><h1>今日市场机会扫描</h1><p>连接云端行情与短线评分模型，生成候选名单、强弱排序、观察价位和风险提示。推荐批次同步保存用于复盘。</p>
 <div class="actions"><button id="run">生成今日推荐</button><button class="secondary" id="copy" disabled>复制 Markdown</button><button class="secondary" id="download" disabled>下载报告</button></div>
 <div class="status" id="status">等待开始。行情以 Tushare 实际返回的最近交易日为准。</div></section>
 <section class="panel featured" id="featured"><div class="pick-market">AI 强度评分 · 本批唯一优先观察</div><div class="pick-title" id="pickName">等待生成推荐</div><div class="hint" id="pickMeta">获取数据后，从候选中选出最强一只并解释原因。</div><div id="pickReasons" class="empty">尚未生成。</div></section>
 <div class="grid">
-<section class="panel"><h2>A股短线候选</h2><div class="hint">首板/连板观察 · 涨幅、换手、量比、大单净流入综合排序</div><div id="ashare" class="empty">点击上方按钮获取最新数据。</div></section>
-<section class="panel"><h2>港股动量候选</h2><div class="hint">按当日涨幅与成交额排序；暂不推断未提供的题材信息</div><div id="hk" class="empty">点击上方按钮获取最新数据。</div></section>
+<section class="panel"><h2>A股短线候选</h2><div class="hint">短线强度评分 · 动量、换手、量比、资金与风险扣分</div><div id="ashare" class="empty">点击上方按钮获取最新数据。</div></section>
+<section class="panel"><h2>港股动量候选</h2><div class="hint">按免费行情快照涨幅与成交额排序；数据缺失不虚构题材和资金结论</div><div id="hk" class="empty">点击上方按钮获取最新数据。</div></section>
 </div>
 <section class="panel" style="margin-top:14px"><h2>分析说明与风险</h2><div class="hint">数据来源、行情日期、策略口径和风险控制</div><div id="summary" class="empty">报告生成后会显示行情日期、数据完整性和风险提示。</div><pre id="report" class="report"></pre></section>
 <footer class="foot">风险提示：短线波动较大，评分不代表未来收益。价格参考按当日收盘价计算，盘中使用前应重新核对实时行情。页面不保存或展示 Tushare Token。</footer>
 </main>
 <script>
-const API="https://zfwksbzcjlcvcrnuyzdz.supabase.co/functions/v1/stock-assistant";
+const API="https://zfwksbzcjlcvcrnuyzdz.supabase.co/functions/v1/stock-assistant-v2";
 let latestReport="";
 const $=id=>document.getElementById(id);
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
