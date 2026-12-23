@@ -22,11 +22,11 @@ button.secondary{background:#263b59;color:#e5efff;border:1px solid #3a5577}butto
 </style>
 </head>
 <body><main class="wrap">
-<header class="top"><div><div class="brand">📈 Jimmy 股票助手</div><div class="sub">A股短线 · 港股动量 · 数据驱动观察</div></div><span class="pill">深度分析模型 V3</span></header>
+<header class="top"><div><div class="brand">📈 Jimmy 股票助手</div><div class="sub">A股短线 · 港股动量 · 数据驱动观察</div></div><span class="pill" id="modeBadge">量化深度分析 V3 · 待运行</span></header>
 <section class="hero"><h1>今日市场机会扫描</h1><p>A股5只＋港股5只逐只深度分析：行情动量、技术趋势、成交活跃度、资金指标与风险检查；最后从10只中选出综合评分最高的1只。</p>
 <div class="actions"><button id="run">生成今日推荐</button><button class="secondary" id="copy" disabled>复制 Markdown</button><button class="secondary" id="download" disabled>下载报告</button></div>
-<div class="status" id="status">等待开始。行情以 Tushare 实际返回的最近交易日为准。</div></section>
-<section class="panel featured" id="featured"><div class="pick-market">AI 强度评分 · 本批唯一优先观察</div><div class="pick-title" id="pickName">等待生成推荐</div><div class="hint" id="pickMeta">获取数据后，从候选中选出最强一只并解释原因。</div><div id="pickReasons" class="empty">尚未生成。</div></section>
+<div class="status" id="status" role="status" aria-live="polite">等待开始。行情以 Tushare 实际返回的最近交易日为准。</div></section>
+<section class="panel featured" id="featured"><div class="pick-market" id="pickLabel">本批量化评分 · 优先观察</div><div class="pick-title" id="pickName">等待生成推荐</div><div class="hint" id="pickMeta">获取数据后，从候选中选出最强一只并解释原因。</div><div id="pickReasons" class="empty">尚未生成。</div></section>
 <div class="grid">
 <section class="panel"><h2>A股短线候选</h2><div class="hint">深度分析 · 动量、换手、量比、大单资金、均线趋势、阶段收益与回撤</div><div id="ashare" class="empty">点击上方按钮获取最新数据。</div></section>
 <section class="panel"><h2>港股动量候选</h2><div class="hint">逐只分析动量、成交额与风险；港股历史技术及资金数据不足时明确标注</div><div id="hk" class="empty">点击上方按钮获取最新数据。</div></section>
@@ -36,7 +36,7 @@ button.secondary{background:#263b59;color:#e5efff;border:1px solid #3a5577}butto
 </main>
 <script>
 const API="https://zfwksbzcjlcvcrnuyzdz.supabase.co/functions/v1/stock-assistant-v2";
-let latestReport="";
+let latestReport="",resultStatus="";
 const $=id=>document.getElementById(id);
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function money(v){return Number(v||0).toLocaleString("zh-CN",{maximumFractionDigits:0});}
@@ -45,9 +45,71 @@ function pct(v){const n=Number(v||0);return (n>0?"+":"")+n.toFixed(2)+"%";}
 function cardA(s){const buyLow=s.close*.985,buyHigh=s.close*1.01,stop=s.close*.95,target=s.close*1.08,d=s.deep||{};return '<div class="stock"><div class="stockhead"><div><span class="name">'+esc(s.name)+'</span><span class="code">'+esc(s.code)+'</span>'+(s.limitUp?'<span class="tag">当日涨停</span>':'')+'</div><span class="pct '+(s.pct>=0?'up':'down')+'">'+pct(s.pct)+'</span></div><div class="meta"><span>收盘 '+price(s.close)+'</span><span>换手 '+price(s.turnover)+'%</span><span>量比 '+price(s.volumeRatio)+'</span><span>评分 '+s.score+'</span></div><div class="meta"><span>MA5/10/20：'+(d.ma5??'—')+' / '+(d.ma10??'—')+' / '+(d.ma20??'—')+'</span><span>趋势：'+esc(d.trend||'未验证')+'</span><span>5日：'+(d.return5d==null?'—':pct(d.return5d))+'</span><span>10日：'+(d.return10d==null?'—':pct(d.return10d))+'</span></div><div class="meta"><span>观察区间 '+price(buyLow)+'–'+price(buyHigh)+'</span><span>风控 '+price(stop)+'</span><span>目标 '+price(target)+'</span><span>大单净额 '+money(s.netMain)+'</span></div><ul class="reason-list">'+(s.reasons||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+(s.cautions||[]).map(x=>'<li class="warning">风险：'+esc(x)+'</li>').join('')+'</ul></div>';}
 function cardHK(s){return '<div class="stock"><div class="stockhead"><div><span class="name">'+esc(s.name)+'</span><span class="code">'+esc(s.code)+'</span></div><span class="pct '+(s.pct>=0?'up':'down')+'">'+pct(s.pct)+'</span></div><div class="meta"><span>收盘 '+price(s.close)+'</span><span>成交额 '+money(s.amount)+'</span><span>动量评分 '+s.score+'</span></div><div class="meta"><span>观察区间 '+price(s.close*.985)+'–'+price(s.close*1.01)+'</span><span>风控 '+price(s.close*.95)+'</span></div><ul class="reason-list">'+(s.reasons||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+(s.cautions||[]).map(x=>'<li class="warning">风险：'+esc(x)+'</li>').join('')+'</ul></div>';}
 function renderStrongest(p){if(!p){$("pickName").textContent="本次没有可用候选";$("pickMeta").textContent="请稍后重试或检查行情数据。";$("pickReasons").textContent="没有足够数据进行强弱比较。";return;} $("pickName").textContent=p.name+"（"+p.code+"）";$("pickMeta").textContent=p.market+" · 涨幅 "+pct(p.pct)+" · 收盘 "+price(p.close)+" · 综合评分 "+p.score;const reasons=(p.reasons||[]).map(x=>"<li>"+esc(x)+"</li>").join("");const cautions=(p.cautions||[]).map(x=>"<li class='warning'>"+esc(x)+"</li>").join("");$("pickReasons").innerHTML="<b>入选原因</b><ol class='reason-list'>"+reasons+"</ol><b>风险提醒</b><ul class='reason-list'>"+cautions+"</ul>";}
-function buildMarkdown(d){let lines=['# 今日股票观察报告','', '- 行情日期：'+d.tradeDate,'- 生成时间：'+new Date(d.generatedAt).toLocaleString('zh-CN'),' - 数据来源：'+d.source,'','## 本批最强优先观察',''];if(d.strongestPick){const p=d.strongestPick;lines.push('**'+p.market+' '+p.name+'（'+p.code+'）**｜涨幅 '+pct(p.pct)+'｜综合评分 '+p.score,'','入选原因：',...(p.reasons||[]).map(x=>'- '+x),'','风险提醒：',...(p.cautions||[]).map(x=>'- '+x),'');}lines.push('## A股短线候选','');d.aStocks.forEach((s,i)=>lines.push((i+1)+'. **'+s.name+'（'+s.code+'）**｜涨幅 '+pct(s.pct)+'｜收盘 '+price(s.close)+'｜换手 '+price(s.turnover)+'%｜量比 '+price(s.volumeRatio)+'｜评分 '+s.score+(s.limitUp?'｜当日涨停':'')+'\n   - 观察区间：'+price(s.close*.985)+'–'+price(s.close*1.01)+'；风控参考：'+price(s.close*.95)+'；目标参考：'+price(s.close*1.08)));lines.push('','## 港股动量候选','');d.hkStocks.forEach((s,i)=>lines.push((i+1)+'. **'+s.name+'（'+s.code+'）**｜涨幅 '+pct(s.pct)+'｜收盘 '+price(s.close)+'｜成交额 '+money(s.amount)+'\n   - 观察区间：'+price(s.close*.985)+'–'+price(s.close*1.01)+'；风控参考：'+price(s.close*.95)));lines.push('','## 数据完整性','- A股日线记录：'+d.counts.aShareRows+'；港股日线记录：'+d.counts.hkRows+'；涨停记录：'+d.counts.limitUpRows,'','## 说明与风险',...d.notes.map(x=>'- '+x),'- 以上仅为量化筛选与观察参考，不构成投资建议。短线交易可能发生快速亏损，买入前应核对实时行情、流动性和公告。');return lines.join('\n');}
-async function generate(){const btn=$("run");btn.disabled=true;$("status").textContent="正在连接云端并获取最近交易日行情，请稍候……";$("ashare").innerHTML='<div class="empty">正在计算候选排名……</div>';$("hk").innerHTML='<div class="empty">正在计算候选排名……</div>';try{let r,d,usedFallback=false;try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"recommend"})});d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"深度接口请求失败");}catch(primaryError){const fallback="https://zfwksbzcjlcvcrnuyzdz.supabase.co/functions/v1/stock-assistant";const fr=await fetch(fallback,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"recommend"})});d=await fr.json();if(!fr.ok||!d.ok)throw new Error("深度接口失败，基础接口也失败："+(d.error||primaryError.message));usedFallback=true;d.notes=["提醒：深度分析服务暂时超时，当前展示基础版行情候选；请勿将本次结果视为完整深度分析。",...(d.notes||[])];}renderStrongest(d.strongestPick);$("ashare").innerHTML=d.aStocks.length?d.aStocks.map(cardA).join(""):'<div class="empty">本次没有可用A股候选。</div>';$("hk").innerHTML=d.hkStocks.length?d.hkStocks.map(cardHK).join(""):'<div class="empty">本次没有可用港股候选，或港股接口暂不可用。</div>';$("summary").innerHTML='行情日期：<b>'+esc(d.tradeDate)+'</b><br>生成时间：'+esc(new Date(d.generatedAt).toLocaleString("zh-CN"))+'<br>数据源：'+esc(d.source)+'<br>A股日线 '+d.counts.aShareRows+' 条 · 港股候选 '+d.counts.hkRows+' 只 · 涨停记录 '+d.counts.limitUpRows+' 条<br>技术分析：'+esc(d.historyStatus||"未返回")+'<br><br>'+d.notes.map(esc).join("<br>");latestReport=buildMarkdown(d);$("report").textContent=latestReport;$("report").style.display="block";$("copy").disabled=false;$("download").disabled=false;$("status").textContent="深度分析完成。请核对行情日期、数据完整性和风险提示。";}catch(e){$("status").textContent="获取失败："+e.message;$("ashare").innerHTML='<div class="empty">暂时无法取得A股行情。</div>';$("hk").innerHTML='<div class="empty">暂时无法取得港股行情。</div>';}finally{btn.disabled=false;}}
+function buildMarkdown(d){let lines=['# 今日股票观察报告','', '- 分析模式：'+d.displayMode,'- 行情日期：'+d.tradeDate,'- 生成时间：'+new Date(d.generatedAt).toLocaleString('zh-CN'),' - 数据来源：'+d.source,'','## '+(d.displayMode==='量化深度分析'?'本批最强优先观察':'本批评分观察（非完整深度分析）'),''];if(d.strongestPick){const p=d.strongestPick;lines.push('**'+p.market+' '+p.name+'（'+p.code+'）**｜涨幅 '+pct(p.pct)+'｜综合评分 '+p.score,'','入选原因：',...(p.reasons||[]).map(x=>'- '+x),'','风险提醒：',...(p.cautions||[]).map(x=>'- '+x),'');}lines.push('## A股短线候选','');d.aStocks.forEach((s,i)=>lines.push((i+1)+'. **'+s.name+'（'+s.code+'）**｜涨幅 '+pct(s.pct)+'｜收盘 '+price(s.close)+'｜换手 '+price(s.turnover)+'%｜量比 '+price(s.volumeRatio)+'｜评分 '+s.score+(s.limitUp?'｜当日涨停':'')+'\n   - 观察区间：'+price(s.close*.985)+'–'+price(s.close*1.01)+'；风控参考：'+price(s.close*.95)+'；目标参考：'+price(s.close*1.08)));lines.push('','## 港股动量候选','');d.hkStocks.forEach((s,i)=>lines.push((i+1)+'. **'+s.name+'（'+s.code+'）**｜涨幅 '+pct(s.pct)+'｜收盘 '+price(s.close)+'｜成交额 '+money(s.amount)+'\n   - 观察区间：'+price(s.close*.985)+'–'+price(s.close*1.01)+'；风控参考：'+price(s.close*.95)));lines.push('','## 数据完整性','- A股日线记录：'+d.counts.aShareRows+'；港股日线记录：'+d.counts.hkRows+'；涨停记录：'+d.counts.limitUpRows,'','## 说明与风险',...d.notes.map(x=>'- '+x),'- 以上仅为量化筛选与观察参考，不构成投资建议。短线交易可能发生快速亏损，买入前应核对实时行情、流动性和公告。');return lines.join('\n');}
+function resetResult(message){
+  latestReport="";resultStatus="";
+  $("copy").disabled=true;$("download").disabled=true;
+  $("report").textContent="";$("report").style.display="none";
+  $("pickLabel").textContent="本批量化评分 · 优先观察";
+  $("pickName").textContent=message;$("pickMeta").textContent="暂无本次有效候选。";
+  $("pickReasons").textContent="等待本次行情结果。";
+  $("summary").textContent="暂无本次有效报告。";
+  $("ashare").innerHTML='<div class="empty">暂无本次有效A股结果。</div>';
+  $("hk").innerHTML='<div class="empty">暂无本次有效港股结果。</div>';
+}
+function setStatus(message,mode,warning=false){
+  resultStatus=message;$("status").textContent=message;
+  $("status").classList.toggle("warning",warning);
+  $("modeBadge").textContent=mode;
+  $("modeBadge").classList.toggle("warning",warning);
+}
+async function loadRecommendation(url){
+  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"recommend"}),signal:AbortSignal.timeout(45000)});
+  const d=await r.json();
+  if(!r.ok||!d?.ok)throw new Error(d?.error||"接口请求失败（"+r.status+"）");
+  if(!/^\d{8}$|^\d{4}-\d{2}-\d{2}$/.test(String(d.tradeDate||""))||!d.generatedAt||!Number.isFinite(Date.parse(d.generatedAt))||
+     !Array.isArray(d.aStocks)||!Array.isArray(d.hkStocks)||!d.counts||typeof d.counts!=="object"||!d.source)
+    throw new Error("行情响应不完整");
+  d.notes=Array.isArray(d.notes)?d.notes:[];
+  return d;
+}
+async function generate(){
+  const btn=$("run");if(btn.disabled)return;btn.disabled=true;
+  resetResult("正在获取本次行情…");
+  setStatus("正在连接云端并获取最近交易日行情，请稍候……","行情获取中");
+  $("ashare").textContent="正在计算候选排名……";$("hk").textContent="正在计算候选排名……";
+  try{
+    let d,usedFallback=false;
+    try{d=await loadRecommendation(API);}
+    catch(primaryError){
+      setStatus("深度接口暂不可用，正在尝试备用量化接口……","备用接口查询中",true);
+      try{d=await loadRecommendation("https://zfwksbzcjlcvcrnuyzdz.supabase.co/functions/v1/stock-assistant");}
+      catch(fallbackError){throw new Error("深度及备用接口均不可用："+(fallbackError.message||"请求失败"));}
+      usedFallback=true;
+      d.notes.unshift("备用量化接口结果：不是完整深度分析，请重新核对行情日期及风险。");
+    }
+    const incomplete=!usedFallback&&(!String(d.historyStatus||"").startsWith("已获取")||!d.aStocks.length||!d.hkStocks.length);
+    const noCandidates=!d.aStocks.length&&!d.hkStocks.length;
+    d.displayMode=usedFallback?"备用量化分析":incomplete?"深度分析资料不完整":"量化深度分析";
+    if(incomplete)d.notes.unshift("部分市场候选或历史行情不完整，本次不能视为完整深度分析。");
+    if(noCandidates){d.strongestPick=null;d.notes.unshift("本次无有效候选，不生成最强推荐。");}
+    $("pickLabel").textContent=usedFallback?"备用量化评分 · 仅观察":incomplete?"部分数据评分 · 仅观察":"本批量化评分 · 优先观察";
+    renderStrongest(d.strongestPick);
+    $("ashare").innerHTML=d.aStocks.length?d.aStocks.map(cardA).join(""):'<div class="empty">本次没有可用A股候选。</div>';
+    $("hk").innerHTML=d.hkStocks.length?d.hkStocks.map(cardHK).join(""):'<div class="empty">本次没有可用港股候选，或港股接口暂不可用。</div>';
+    $("summary").innerHTML='分析模式：<b class="'+((usedFallback||incomplete)?"warning":"")+'">'+esc(d.displayMode)+'</b><br>行情日期：<b>'+esc(d.tradeDate)+'</b><br>生成时间：'+esc(new Date(d.generatedAt).toLocaleString("zh-CN"))+'<br>数据源：'+esc(d.source)+'<br>A股日线 '+esc(d.counts.aShareRows)+' 条 · 港股候选 '+esc(d.counts.hkRows)+' 只 · 涨停记录 '+esc(d.counts.limitUpRows)+' 条<br>技术分析：'+esc(d.historyStatus||"未返回")+'<br><br>'+d.notes.map(esc).join("<br>");
+    latestReport=buildMarkdown(d);$("report").textContent=latestReport;$("report").style.display="block";
+    $("copy").disabled=false;$("download").disabled=false;
+    const mode=usedFallback?"备用量化结果":incomplete?"部分分析结果":"量化深度分析完成";
+    setStatus(mode+" · 行情日期："+d.tradeDate+"。"+(noCandidates?"无有效候选。":usedFallback||incomplete?"非完整深度分析，仅供观察。":"请核对行情时效与风险。"),mode,usedFallback||incomplete);
+  }catch(e){
+    resetResult("本次未取得有效推荐");
+    $("pickReasons").textContent="本次请求失败；旧推荐及报告已清除。";
+    $("summary").textContent="没有可用本次报告，请重试。";
+    setStatus("获取失败："+(e.message||"未知错误")+"。旧结果已清除，请稍后重试。","行情获取失败",true);
+  }finally{btn.disabled=false;}
+}
 $("run").addEventListener("click",generate);
-$("copy").addEventListener("click",async()=>{if(!latestReport)return;await navigator.clipboard.writeText(latestReport);$("status").textContent="Markdown 报告已复制。";});
+$("copy").addEventListener("click",async()=>{if(!latestReport)return;await navigator.clipboard.writeText(latestReport);$("status").textContent=resultStatus+" · Markdown 报告已复制。";});
 $("download").addEventListener("click",()=>{if(!latestReport)return;const blob=new Blob(["\ufeff"+latestReport],{type:"text/markdown;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="stock-report-"+new Date().toISOString().slice(0,10)+".md";a.click();URL.revokeObjectURL(a.href);});
 </script></body></html>
